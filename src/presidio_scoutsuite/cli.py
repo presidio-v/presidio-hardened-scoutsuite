@@ -404,9 +404,14 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     findings_report = None
+    # Signed evidence is built from the report *before* waivers: a waived finding
+    # is still flagged, so its control is not clean. Waivers only affect the gate,
+    # SARIF and ASFF.
+    unwaived_report = None
     if args.fail_on_finding or args.sarif or args.asff or args.evidence_out:
         try:
             findings_report = findings_mod.load_report(plan.report_dir)
+            unwaived_report = findings_report
             if args.waivers:
                 from . import waivers as waivers_mod
 
@@ -464,11 +469,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # Signed evidence: emit a verifiable claim for each clean curated control,
     # bound to the report's integrity manifest, for a peer tool to consume.
-    if args.evidence_out and findings_report is not None:
+    if args.evidence_out and unwaived_report is not None:
         try:
             key = evidence_mod.resolve_key(args.evidence_key)
             envelope = evidence_mod.build_evidence(
-                findings_report,
+                unwaived_report,
                 report_digest=evidence_mod.report_manifest_digest(plan.report_dir),
                 signer=args.evidence_signer,
                 key=key,

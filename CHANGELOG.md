@@ -7,6 +7,16 @@ the roadmap tables in `README.md` and `PRESIDIO-REQ.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Waived findings no longer produce signed "clean" evidence (#120).** With
+  `--waivers` and `--evidence-out`, the evidence envelope was built from the
+  post-waiver report, so a rule that flagged but was waived counted as clean and its
+  T5/O5 claim was signed with no waiver marker. Evidence is now built from the
+  findings before waivers; waivers still apply to the gate, SARIF and ASFF.
+  Envelopes emitted with `--waivers` by 0.28.0 to 0.31.0 may hold such claims;
+  re-emit them.
+
 ## [0.31.0] - 2026-11-20
 
 Breaking: the `[scoutsuite]` extra is gone, so no PyPI install path pulls stock

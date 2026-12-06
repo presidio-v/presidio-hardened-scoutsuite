@@ -248,7 +248,9 @@ resource pattern (`fnmatch`) waives only those resources and the finding
 survives with a reduced count if any flagged resource is left unwaived.
 **Fail-closed:** a malformed/missing waiver file errors, and an **expired**
 waiver stops suppressing — the finding resurfaces (and is reported) — so risk
-can't be hidden indefinitely.
+can't be hidden indefinitely. Waivers never make a control *clean*: `--evidence-out`
+is built from the findings before waivers, so a waived finding still blocks the
+signed claim for its checklist item.
 
 ### GitHub code scanning (SARIF)
 
