@@ -548,6 +548,71 @@ def test_cli_evidence_out_without_key_fails_closed(tmp_path, monkeypatch):
     assert rc == 3
 
 
+def test_cli_waived_finding_is_not_clean_evidence(tmp_path, monkeypatch, capsys):
+    # #120: a waiver suppresses the gate, but the waived rule still flagged, so its
+    # checklist item must not get a signed "clean" claim.
+    report_dir = tmp_path / "out"
+    out = tmp_path / "evidence.json"
+    waivers_file = tmp_path / "waivers.json"
+    waivers_file.write_text(
+        json.dumps(
+            {
+                "waivers": [
+                    {
+                        "rule": "s3/s3-bucket-world-acl",
+                        "justification": "accepted public bucket",
+                        "owner": "web@example.com",
+                        "expires": "2099-01-01",
+                    }
+                ]
+            }
+        )
+    )
+    monkeypatch.setenv(E.SIGNING_KEY_ENV, "topsecret")
+    _verify_ok(monkeypatch)
+
+    def fake_run(plan, timeout=None):
+        (plan.report_dir / "report.html").write_text("<html><head></head><body>ok</body></html>")
+        sub = plan.report_dir / "scoutsuite-results"
+        sub.mkdir(parents=True, exist_ok=True)
+        results = {
+            "provider_code": "aws",
+            "services": {
+                "s3": {
+                    "findings": {
+                        "s3-bucket-world-acl.json": {"level": "danger", "flagged_items": 1}
+                    }
+                }
+            },
+        }
+        (sub / "scoutsuite_results_aws-1.js").write_text(
+            "scoutsuite_results =\n" + json.dumps(results)
+        )
+        return subprocess.CompletedProcess(plan.argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(launcher, "run", fake_run)
+    rc = cli.main(
+        [
+            "aws",
+            "--report-dir",
+            str(report_dir),
+            "--fail-on-finding",
+            "danger",
+            "--waivers",
+            str(waivers_file),
+            "--evidence-out",
+            str(out),
+            "--evidence-alg",
+            "hmac-sha256",
+        ]
+    )
+    assert rc == 0  # the waiver still suppresses the gate
+    assert "suppressed 1" in capsys.readouterr().err
+    env = json.loads(out.read_text())
+    # T5 maps the waived rule, so only O5 is claimed clean.
+    assert {r["item_id"] for r in env["evidence"]} == {"O5"}
+
+
 # ── trust-store hardening (0.29.0) ───────────────────────────────────────────
 def test_trust_store_rejects_malformed_ed25519_key():
     # Wrong length and non-hex Ed25519 public keys must fail at load, not silently
